@@ -1,10 +1,10 @@
 export type ErrorCode =
   | 'validation_error' | 'unauthenticated' | 'forbidden' | 'not_found' | 'conflict'
-  | 'rate_limited' | 'precondition_failed' | 'internal_error' | 'service_unavailable';
+  | 'verification_required' | 'rate_limited' | 'precondition_failed' | 'internal_error' | 'service_unavailable';
 
 const STATUS: Record<ErrorCode, number> = {
   validation_error: 422, unauthenticated: 401, forbidden: 403, not_found: 404, conflict: 409,
-  rate_limited: 429, precondition_failed: 412, internal_error: 500, service_unavailable: 503
+  verification_required: 403, rate_limited: 429, precondition_failed: 412, internal_error: 500, service_unavailable: 503
 };
 
 export class ApiError extends Error {

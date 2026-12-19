@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from 'next';
-import { Bricolage_Grotesque, Public_Sans } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css';
 
-const display = Bricolage_Grotesque({ subsets: ['latin'], variable: '--font-display', display: 'swap' });
-const sans = Public_Sans({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
+const display = localFont({ src: '../../node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2', variable: '--font-display', display: 'swap', weight: '200 800' });
+const sans = localFont({ src: '../../node_modules/@fontsource-variable/public-sans/files/public-sans-latin-wght-normal.woff2', variable: '--font-sans', display: 'swap', weight: '100 900' });
 
 export const metadata: Metadata = {
   title: { default: 'ConnectNerds', template: '%s | ConnectNerds' },

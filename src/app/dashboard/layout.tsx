@@ -1,0 +1,31 @@
+import Link from 'next/link';
+import { Avatar } from '@/components/avatar';
+import { SignOutButton } from '@/components/forms/sign-out-button';
+import { requirePrincipal } from '@/lib/auth/session';
+import { getOwnProfile } from '@/lib/services/profiles';
+
+export const dynamic = 'force-dynamic';
+
+export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const p = await requirePrincipal();
+  const me = await getOwnProfile(p).catch(() => null);
+  const employer = p.roles.includes('employer');
+  const nav: [string, string][] = employer
+    ? [['Overview', '/dashboard/employer'], ['Post a job', '/dashboard/jobs/new'], ['Profile', '/dashboard/profile']]
+    : [['Overview', '/dashboard/freelancer'], ['Profile', '/dashboard/profile']];
+  return (
+    <div className="min-h-screen bg-muted/40">
+      <header className="border-b bg-background">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-3">
+          <Link href="/" className="font-display text-xl font-bold text-primary">ConnectNerds</Link>
+          <nav aria-label="Dashboard" className="flex gap-5 text-sm">
+            {nav.map(([l, h]) => <Link key={h} href={h} className="py-1 hover:text-primary">{l}</Link>)}
+            <Link href="/jobs" className="py-1 hover:text-primary">Browse jobs</Link>
+          </nav>
+          <div className="flex items-center gap-2"><Avatar name={me?.full_name} src={me?.avatar_url} size={32} /><SignOutButton /></div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-6xl px-5 py-8">{children}</main>
+    </div>
+  );
+}

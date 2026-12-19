@@ -1,10 +1,10 @@
 import type { NextRequest } from 'next/server';
 import { fail } from './envelope';
 import { ApiError } from './errors';
-import { authenticate } from './auth';
+import { authenticate, bearerToken } from './auth';
 import { hasRole, type Principal, type Role } from './permissions';
 
-type Access = 'public' | 'authenticated' | { roles: Role[] };
+type Access = 'public' | 'optional' | 'authenticated' | { roles: Role[] };
 
 interface Ctx<P> { req: NextRequest; principal: P; token: string | null; params: Record<string, string> }
 
@@ -14,13 +14,17 @@ interface Ctx<P> { req: NextRequest; principal: P; token: string | null; params:
  */
 export function route<A extends Access>(
   access: A,
-  fn: (ctx: Ctx<A extends 'public' ? Principal | null : Principal>) => Promise<Response>
+  fn: (ctx: Ctx<A extends 'public' | 'optional' ? Principal | null : Principal>) => Promise<Response>
 ) {
   return async (req: NextRequest, routeCtx?: { params?: Record<string, string> }) => {
     try {
       let principal: Principal | null = null;
       let token: string | null = null;
-      if (access !== 'public') {
+      if (access === 'optional' && bearerToken(req)) {
+        const a = await authenticate(req);
+        principal = a.principal;
+        token = a.token;
+      } else if (access !== 'public' && access !== 'optional') {
         const a = await authenticate(req);
         principal = a.principal;
         token = a.token;

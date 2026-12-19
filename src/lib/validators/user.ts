@@ -1,5 +1,6 @@
 import { z } from '@/lib/openapi/zod';
 import { accountTypeSchema, uuid } from './common';
+import { isAfrican, isKnownCountry } from '@/lib/countries';
 
 export const verificationStatus = z
   .enum(['unpaid', 'pending_payment', 'awaiting_verification', 'pending_verification', 'resubmission_requested', 'approved', 'rejected'])
@@ -14,6 +15,11 @@ export const registerInput = z
     password: z.string().min(10).max(128),
     country_code: z.string().length(2).toUpperCase(),
     account_type: accountTypeSchema
+  })
+  .superRefine((v, ctx) => {
+    if (!isKnownCountry(v.country_code)) ctx.addIssue({ code: 'custom', path: ['country_code'], message: 'Choose a country from the list.' });
+    else if (v.account_type === 'freelancer' && !isAfrican(v.country_code))
+      ctx.addIssue({ code: 'custom', path: ['country_code'], message: 'Freelancers must be based in an African country.' });
   })
   .openapi('RegisterInput');
 
@@ -48,3 +54,24 @@ export const appConfig = z
     supported_currencies: z.array(z.string())
   })
   .openapi('AppConfig');
+
+export const profileUpdateInput = z
+  .object({
+    full_name: z.string().trim().min(2).max(120).optional(),
+    // freelancer
+    title: z.string().trim().max(100).optional(),
+    bio: z.string().trim().max(2000).optional(),
+    timezone: z.string().trim().max(60).optional(),
+    experience_level: z.enum(['entry', 'intermediate', 'expert']).optional(),
+    is_available: z.boolean().optional(),
+    skills: z.array(z.string().trim().min(1).max(60)).max(30).optional(),
+    // employer
+    company_name: z.string().trim().max(120).optional(),
+    website: z.string().trim().url().max(200).refine((u) => /^https?:\/\//i.test(u), 'Use an http(s) link').optional().or(z.literal('')),
+    about: z.string().trim().max(2000).optional()
+  })
+  .strict()
+  .openapi('ProfileUpdateInput');
+
+export const loginInput = z.object({ email: z.string().email(), password: z.string().min(1).max(128) }).openapi('LoginInput');
+export const refreshInput = z.object({ refresh_token: z.string().min(10).max(2000) }).openapi('RefreshInput');

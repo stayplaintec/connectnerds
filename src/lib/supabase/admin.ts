@@ -17,3 +17,16 @@ export function userClient(accessToken: string) {
     global: { headers: { Authorization: `Bearer ${accessToken}` } }
   });
 }
+
+/** Anon-key client with no session. Used for sign-up, sign-in, refresh and token validation. */
+export function anonClient() {
+  const env = serverEnv();
+  return createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
+}
+
+export function avatarUrl(path: string | null | undefined): string | null {
+  if (!path) return null;
+  return `${serverEnv().NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/${path}`;
+}

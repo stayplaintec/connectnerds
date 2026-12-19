@@ -11,11 +11,29 @@ Done
 - `scripts/bootstrap-admin.ts`, `.env.example`, `DECISIONS.md`, `docs/ORIGINALITY.md`.
 - Tests: 17 passing (money, envelope/pagination, permissions, OpenAPI, migration safety). `tsc --noEmit` clean.
 
-Not verified here
-- `next build` and `next dev` (the sandbox cannot reach Google Fonts) and the migrations against a live Postgres. Run `supabase db reset` locally and `npm run build` on your machine.
+Verified in Phase 2: `next build` now succeeds (fonts are self-hosted) and all migrations run on a real Postgres engine (PGlite) in tests.
 
 Credentials still needed
 - Supabase project URL, anon key, service-role key; `APP_ENCRYPTION_MASTER_KEY`.
 - Phase 3: Paystack test keys and confirmation of USD collection and per-country transfer support (D3). SMTP for verification emails.
 
 Next: Phase 2 (public site, register/login, dashboards, profiles, avatars, jobs).
+
+## Phase 2: Public site, auth, dashboards, profiles, jobs (complete, pending your review)
+
+Done
+- Migration `0004`: `jobs`, `job_skills`, full-text index, RLS, `guard_job_transitions` trigger, public `avatars` bucket (5 MB, JPG/PNG/WebP).
+- Services in `src/lib/services`: jobs, freelancers, profiles, categories, settings. The Phase 1 `route()` wrapper gained `optional` auth; `authenticate()` now shares `loadPrincipal()` with server pages. Phase 1 endpoints are unchanged.
+- API (15 paths in OpenAPI): `auth/register|login|refresh`, `users/profile` (GET/PATCH), `users/avatar`, `freelancers` and `freelancers/[id]`, `jobs` (GET/POST), `jobs/matched`, `jobs/[id]` (GET/PATCH), `employers/jobs`.
+- Web: homepage (live categories, recent jobs, verified freelancers, fees from settings), `/jobs` and `/jobs/[id]` with search, filters, sort and paging, `/freelancers` and profiles, About, How it works, Pricing, Safety, FAQs, `/login`, `/register`, email-confirmation callback.
+- Dashboards: employer (job list, publish/pause/close, drafts), freelancer (Matched and All feeds, profile completeness), profile editor with avatar upload, post and edit job forms. Middleware protects `/dashboard`.
+- Tests: 51 passing (RLS and triggers on real Postgres, validators, upload sniffing, auth gating, job rules). `tsc` clean, `next build` clean, production-server smoke test passed (API envelopes, 401/422/404, redirects, security headers).
+
+Not verified here
+- Flows that need a live Supabase project: real sign-up emails, login cookies, storage upload, and the PostgREST embedded filters used by the freelancer list and job search. The SQL behind them is tested; the supabase-js calls are not. Run the checklist in README on your project before Phase 3.
+
+Needs from you
+- A Supabase project (URL, anon key, service-role key). In Supabase Auth: enable email confirmation and add `http://localhost:3000/auth/callback` and your production URL to Redirect URLs. Configure SMTP for production email.
+- Phase 3: Paystack test keys, and the D3 verification of USD collection and per-country payouts.
+
+Next: Phase 3 (activation payment, verification video, Bytes ledger). Not started.

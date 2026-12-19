@@ -16,3 +16,10 @@ Base `/api/v1`, Bearer Supabase JWT. Spec at `/api/v1/openapi.json`.
 Responses: `{ "data": ..., "meta": ... }` or `{ "error": { "code", "message", "details" } }`.
 
 See `DECISIONS.md` and `PROGRESS.md`.
+
+## Manual check against your Supabase project (before Phase 3)
+1. Register an employer and a freelancer (the freelancer in an African country). Confirm the emails.
+2. Sign in, upload a photo, fill in the profile (freelancer: title, bio, skills).
+3. Employer: save a job as a draft, then try Publish. Expect a "must be verified" message.
+4. `TARGET_EMAIL=employer@example.com npm run admin:approve`, then publish. The job appears on `/jobs` and the homepage.
+5. Approve the freelancer the same way. They appear on `/freelancers`; their Matched feed shows jobs sharing a skill.

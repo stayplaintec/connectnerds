@@ -22,3 +22,16 @@ Format: ID, decision, status. "Confirmed" means adopted exactly as written in Ma
 - **P1-6. Fonts.** Bricolage Grotesque (display) and Public Sans (body) via `next/font`, to keep the identity distinct from generic SaaS defaults.
 - **P1-7. Local currencies.** `supported_currencies` returns only `USD` until D3 verification enables others.
 - **P1-8. Deferred.** Rate limiting and lockout middleware (tables exist) land in Phase 8; admin 2FA enforcement in Phase 7. Both are tracked in `PROGRESS.md`.
+
+## Phase 2 implementation decisions
+
+- **P2-1. Web is an API client.** Pages read data through the same service layer the API uses (no HTTP self-calls); browser forms call `/api/v1` with the Supabase access token as a Bearer header. Login uses Supabase directly in the browser (cookie session for page rendering); `/api/v1/auth/login` and `/refresh` exist for mobile clients.
+- **P2-2. Verification gates publishing.** Employers can save drafts any time but cannot publish until `verification_status = approved`. Enforced three times: API service, DB trigger `guard_job_transitions`, and tests. Public freelancer listings show only approved, active freelancers. Until Phase 3 ships the verification queue, `npm run admin:approve` (service role, audited) approves a user for testing. There is deliberately no bypass flag.
+- **P2-3. Public data minimisation.** Public job pages show employer country and a verified flag only, never the name. Public freelancer pages show name, photo, title, country, timezone, skills and bio only.
+- **P2-4. Avatars.** Public-read bucket, writes only through `POST /users/avatar` after size and magic-byte checks (client MIME and file name are ignored). The browser centre-crops to 512px square and the UI shows it as a circle. The old file is removed after a successful swap.
+- **P2-5. Search.** Postgres full-text (`tsvector` generated column + GIN) for jobs; ILIKE for freelancer title and bio. Cursors are opaque (offset inside). Keyset pagination can replace this behind the same contract if lists grow large.
+- **P2-6. Registration rules.** Freelancers must be in an African country; employers may be anywhere (starter list in `lib/countries.ts`). Registration returns the same response whether or not the email exists.
+- **P2-7. Fonts self-hosted** via `@fontsource-variable` and `next/font/local`, so builds work offline and no visitor data goes to Google.
+- **P2-8. Static pages in code for now.** About, How it works, Safety, FAQs live in `lib/content.ts`; pricing reads `cms_settings`. All move to the CMS in Phase 7. Terms, Privacy, Refund and Community pages are intentionally not written yet; they need counsel review (Phase 9).
+- **P2-9. Testing real SQL.** Migrations and RLS are tested against an in-process Postgres (PGlite) with a small Supabase shim, so policy and trigger regressions fail tests without a live project.
+- **P2-10. Deferred from Phase 2 scope.** Job attachments (need the media pipeline, Phase 4); portfolio, education and badges on profiles (Phase 4-5); extra rate limiting on auth endpoints beyond Supabase Auth's own limits (Phase 8); top-5 freelancer recommendations after publishing (Phase 4, with invitations).
