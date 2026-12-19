@@ -1,11 +1,18 @@
 import { createClient } from '@supabase/supabase-js';
 import { serverEnv } from '@/lib/env';
 
+/**
+ * Next.js caches fetch() responses by default, which would serve stale job and freelancer lists.
+ * Every Supabase call must bypass that cache.
+ */
+const noStoreFetch: typeof fetch = (input, init) => fetch(input, { ...init, cache: 'no-store' });
+
 /** Service-role client. Bypasses RLS: server-side use only, never expose or pass to the browser. */
 export function adminClient() {
   const env = serverEnv();
   return createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false }
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: noStoreFetch }
   });
 }
 
@@ -14,7 +21,7 @@ export function userClient(accessToken: string) {
   const env = serverEnv();
   return createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
-    global: { headers: { Authorization: `Bearer ${accessToken}` } }
+    global: { headers: { Authorization: `Bearer ${accessToken}` }, fetch: noStoreFetch }
   });
 }
 
@@ -22,7 +29,8 @@ export function userClient(accessToken: string) {
 export function anonClient() {
   const env = serverEnv();
   return createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false }
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: noStoreFetch }
   });
 }
 

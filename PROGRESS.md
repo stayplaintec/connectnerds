@@ -36,4 +36,11 @@ Needs from you
 - A Supabase project (URL, anon key, service-role key). In Supabase Auth: enable email confirmation and add `http://localhost:3000/auth/callback` and your production URL to Redirect URLs. Configure SMTP for production email.
 - Phase 3: Paystack test keys, and the D3 verification of USD collection and per-country payouts.
 
+### Phase 2 verification checkpoint
+- Added ESLint (`next lint` clean). `tsc` clean. `next build` clean.
+- Added full-stack tests on real Postgres + PostgREST and HTTP tests on the production build (see `docs/TESTING.md`). 89 tests pass.
+- Bugs found and fixed: (1) Next.js cached database responses, serving stale public lists; (2) duplicate skills kept the last spelling instead of the first.
+- Link crawl of all public pages: no broken links. Dashboards render per role; wrong role and anonymous users are redirected.
+- Still not covered: real Supabase Auth (emails, confirmation, cookie refresh) and real Storage; browser-only behaviour (avatar canvas crop).
+
 Next: Phase 3 (activation payment, verification video, Bytes ledger). Not started.

@@ -14,7 +14,6 @@ const SELECT =
   'id,employer_id,title,description,budget_usd_cents,experience_level,country_preference,deadline,positions,status,published_at,created_at,' +
   'category:categories(id,slug,name),skills:job_skills(skill),employer:profiles(country_code,verification_status)';
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 export function shapeJob(row: any): ReturnType<typeof shapeBase>;
 export function shapeJob(row: any, withDescription: true): ReturnType<typeof shapeBase> & { description: string };
 export function shapeJob(row: any, withDescription = false) {

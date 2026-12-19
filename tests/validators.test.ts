@@ -15,7 +15,7 @@ describe('jobInput (fixed-price USD only)', () => {
     for (const b of [10.5, 499, 10_000_001, -5]) expect(jobInput.safeParse({ ...job, budget_usd_cents: b }).success).toBe(false);
   });
   it('dedupes skills case-insensitively and caps at 15', () => {
-    expect(jobInput.parse({ ...job, skills: ['SEO', 'seo', 'Figma'] }).skills).toEqual(['seo', 'Figma'].length === 2 ? ['seo', 'Figma'] : []);
+    expect(jobInput.parse({ ...job, skills: ['SEO', 'seo', 'Figma', ' figma '] }).skills).toEqual(['SEO', 'Figma']);
     expect(jobInput.safeParse({ ...job, skills: Array.from({ length: 16 }, (_, i) => `s${i}`) }).success).toBe(false);
   });
   it('rejects short titles/descriptions and unknown countries', () => {

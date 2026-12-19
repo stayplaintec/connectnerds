@@ -1,5 +1,6 @@
 import { z } from '@/lib/openapi/zod';
 import { isKnownCountry } from '@/lib/countries';
+import { dedupeSkills } from '@/lib/skills';
 import { uuid } from './common';
 
 export const experienceLevel = z.enum(['entry', 'intermediate', 'expert']).openapi('ExperienceLevel');
@@ -11,7 +12,7 @@ export const jobInput = z
     title: z.string().trim().min(10).max(120),
     description: z.string().trim().min(50).max(8000),
     category_id: uuid,
-    skills: z.array(skill).min(1).max(15).transform((a) => [...new Map(a.map((s) => [s.toLowerCase(), s])).values()]),
+    skills: z.array(skill).min(1).max(15).transform(dedupeSkills),
     budget_usd_cents: z.number().int().min(500).max(10_000_000),
     experience_level: experienceLevel,
     country_preference: z.string().length(2).toUpperCase().refine(isKnownCountry, 'Unknown country').nullable().optional(),

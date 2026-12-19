@@ -1,6 +1,7 @@
 import { ApiError } from '@/lib/api/errors';
 import type { Principal } from '@/lib/api/permissions';
 import { adminClient, avatarUrl } from '@/lib/supabase/admin';
+import { dedupeSkills } from '@/lib/skills';
 import { AVATAR_MAX_BYTES, sniffImage } from '@/lib/media/sniff';
 import type { z } from 'zod';
 import type { profileUpdateInput } from '@/lib/validators/user';
@@ -45,7 +46,7 @@ export async function updateOwnProfile(p: Principal, input: ProfileUpdate) {
     if (error) throw new ApiError('internal_error', 'Could not save your profile.');
   }
   if (isFreelancer && input.skills) {
-    const unique = [...new Map(input.skills.map((s) => [s.toLowerCase(), s])).values()];
+    const unique = dedupeSkills(input.skills);
     await db.from('freelancer_skills').delete().eq('user_id', p.id);
     if (unique.length) {
       const { error } = await db.from('freelancer_skills').insert(unique.map((skill) => ({ user_id: p.id, skill })));

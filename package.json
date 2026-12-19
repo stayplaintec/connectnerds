@@ -9,6 +9,7 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:it": "IT_PGREST=1 IT_HTTP=1 vitest run",
     "openapi:generate": "tsx scripts/generate-openapi.ts",
     "admin:bootstrap": "tsx scripts/bootstrap-admin.ts",
     "admin:approve": "tsx scripts/approve-user.ts"
@@ -37,6 +38,8 @@
     "@types/react": "^18.3.5",
     "@types/react-dom": "^18.3.0",
     "autoprefixer": "^10.4.20",
+    "eslint": "^8.57.1",
+    "eslint-config-next": "^14.2.35",
     "postcss": "^8.4.47",
     "tailwindcss": "^3.4.13",
     "tsx": "^4.19.1",

@@ -8,7 +8,6 @@ const SELECT =
   'user_id,title,bio,timezone,experience_level,is_available,' +
   'profile:profiles!inner(full_name,country_code,avatar_path,verification_status,account_status),skills:freelancer_skills(skill)';
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 /** Public shape. Never includes email, verification files, balances or internal status fields. */
 function shapeBase(row: any) {
   return {
