@@ -2566,7 +2566,7 @@
         "tags": [
           "Payments"
         ],
-        "summary": "Start an activation or Bytes checkout. Returns authorization_url and access_code for a WebView or SDK.",
+        "summary": "Start an activation or Bytes checkout. Returns authorization_url and access_code for a WebView or SDK. Send an Idempotency-Key header (8-64 chars) so retries return the same checkout instead of creating a second payment.",
         "security": [
           {
             "bearerAuth": []

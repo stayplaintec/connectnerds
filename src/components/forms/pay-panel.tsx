@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/form';
 import { ApiClientError, apiFetch } from '@/lib/api/client';
@@ -15,6 +15,7 @@ export function PayPanel({ purpose, label }: { purpose: 'activation' | 'bytes_pu
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [changed, setChanged] = useState(false);
+  const idemKey = useRef<string | null>(null);   // one key per payment attempt: a double click or network retry cannot create two payments
 
   const load = useCallback(async () => {
     setError(null);
@@ -26,10 +27,12 @@ export function PayPanel({ purpose, label }: { purpose: 'activation' | 'bytes_pu
   async function pay() {
     if (!quote) return;
     setBusy(true); setError(null); setChanged(false);
+    idemKey.current ??= crypto.randomUUID();
     try {
-      const { data } = await apiFetch<{ authorization_url: string }>('/paystack/initialize', { method: 'POST', json: { purpose, rate_cached_at: quote.fx_rate_cached_at } });
+      const { data } = await apiFetch<{ authorization_url: string }>('/paystack/initialize', { method: 'POST', json: { purpose, rate_cached_at: quote.fx_rate_cached_at }, headers: { 'Idempotency-Key': idemKey.current } });
       window.location.assign(data.authorization_url);
     } catch (e) {
+      idemKey.current = null;   // a failed or changed attempt gets a fresh key next time
       if (e instanceof ApiClientError && e.code === 'conflict' && (e as unknown as { details?: unknown }).details === undefined) { setChanged(true); await load(); }
       else setError(e instanceof ApiClientError ? e.message : 'Could not start the payment. Try again.');
       setBusy(false);

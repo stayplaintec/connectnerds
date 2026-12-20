@@ -154,6 +154,32 @@ describe.skipIf(!ON)('Phase 3', () => {
       expect(sql(`select count(*) from financial_transactions where idempotency_key='payment:${b.json.data.reference}'`)).toBe('0');
       expect((await checkout(emp2)).status).toBe(409);   // and a new checkout is refused
     });
+    it('USD checkout accepts the timestamp from its own quote (regression: UI always sends it)', async () => {
+      const u = user('employer', 'US'); const q = (await api(u.tok, 'GET', '/payments/quote?purpose=activation')).json.data;
+      await new Promise((r) => setTimeout(r, 30));
+      expect((await checkout(u, 'activation', q.fx_rate_cached_at)).status).toBe(201);
+    });
+    it('supports idempotency keys: retries and double clicks never create a second payment', async () => {
+      const u = user('freelancer', 'GH'); const k = 'key-' + Math.random().toString(36).slice(2, 12);
+      const post = (key: string | null, body: object = { purpose: 'activation' }) => api(u.tok, 'POST', '/paystack/initialize', body, undefined, key ? { 'idempotency-key': key } : {});
+      const first = await post(k); expect(first.status).toBe(201);
+      const again = await post(k); expect(again.status).toBe(200); expect(again.headers.get('idempotent-replayed')).toBe('true');
+      expect(again.json.data.reference).toBe(first.json.data.reference);
+      expect(sql(`select count(*) from payments where user_id='${u.id}'`)).toBe('1');
+      expect((await post(k, { purpose: 'bytes_purchase' })).status).toBe(409);          // same key, different request
+      expect((await post('bad key!')).status).toBe(422);
+      const k2 = 'par-' + Math.random().toString(36).slice(2, 12);
+      const [a, b] = await Promise.all([post(k2), post(k2)]);
+      expect([a.status, b.status].filter((x) => x === 201)).toHaveLength(1);              // exactly one creates
+      expect([a.status, b.status].every((x) => [200, 201, 409].includes(x))).toBe(true);
+      expect(sql(`select count(*) from payments where user_id='${u.id}'`)).toBe('2');
+      const k3 = 'fail-' + Math.random().toString(36).slice(2, 12);
+      await paystack.fail(true); expect((await post(k3)).status).toBe(503); await paystack.fail(false);
+      expect((await post(k3)).status).toBe(201);                                          // a failed attempt does not burn the key
+    });
+    it('reports the currencies that are really enabled', async () => {
+      expect((await api(null, 'GET', '/app-config')).json.data.supported_currencies).toEqual(['USD']);
+    });
     it('limits checkout attempts per user', async () => {
       const u = user('employer', 'US'); let last = 0;
       for (let i = 0; i < 11; i++) last = (await checkout(u)).status;
@@ -365,6 +391,38 @@ describe.skipIf(!ON)('Phase 3', () => {
       expect(rs.every((r) => r.ok)).toBe(true);
       expect(rs.filter((r) => r.out.includes('"completed"')).length).toBe(1);
       expect((await wallet(emp2)).balance).toBe(before + 50); expect(sql(`select count(*) from financial_transactions where idempotency_key='payment:${ref}'`)).toBe('2');
+    });
+  });
+
+  describe('request size limits (memory-exhaustion protection)', () => {
+    // A server that refuses a huge body early may reset the connection before the client finishes sending it, so a refusal is
+    // either an HTTP 413 or a dropped connection. What matters is that nothing was processed.
+    const retry = async <T,>(f: () => Promise<T>): Promise<T> => { try { return await f(); } catch { return await f(); } };   // a connection the server just closed may be reused once
+    const refused = async (p: Promise<{ status: number }>) => { try { return (await p).status === 413; } catch { return true; } };
+    it('rejects oversized JSON, webhook and avatar bodies before processing them', async () => {
+      const jobsBefore = sql(`select count(*) from jobs`); const avatarBefore = sql(`select coalesce(avatar_path,'none') from profiles where id='${free.id}'`);
+      const big = JSON.stringify({ title: 'x'.repeat(300 * 1024) });
+      expect(await refused(api(emp2.tok, 'POST', '/jobs', undefined, big, { 'content-type': 'application/json' }))).toBe(true);
+      expect(await refused(api(free.tok, 'PATCH', '/users/profile', undefined, JSON.stringify({ skills: Array.from({ length: 200_000 }, () => 'a') }), { 'content-type': 'application/json' }))).toBe(true);
+      expect(await refused(fetch(`${BASE_URL}/api/v1/paystack/webhook`, { method: 'POST', headers: { 'x-paystack-signature': 'abc' }, body: 'x'.repeat(2 * 1024 * 1024) }))).toBe(true);
+      const stream = new ReadableStream({ start(c) { for (let i = 0; i < 40; i++) c.enqueue(new TextEncoder().encode('y'.repeat(16 * 1024))); c.close(); } });   // no content-length: chunked
+      expect(await refused(fetch(`${BASE_URL}/api/v1/jobs`, { method: 'POST', headers: { authorization: `Bearer ${emp2.tok}`, 'content-type': 'application/json' }, body: stream, duplex: 'half' } as RequestInit))).toBe(true);
+      const form = new FormData(); form.append('file', new File([new Uint8Array(7 * 1024 * 1024)], 'a.png', { type: 'image/png' }));
+      expect(await refused(api(free.tok, 'POST', '/users/avatar', undefined, form))).toBe(true);
+      expect(sql(`select count(*) from jobs`)).toBe(jobsBefore);
+      expect(sql(`select coalesce(avatar_path,'none') from profiles where id='${free.id}'`)).toBe(avatarBefore);
+      expect(sql(`select count(*) from payment_events where event_id like '%unknown%'`)).toBe('0');
+    });
+    it('a body just under the limit is accepted and an oversized one that arrives fully gets a clear 413', async () => {
+      const ok = await retry(() => api(emp2.tok, 'POST', '/jobs', undefined, JSON.stringify({ title: 'x'.repeat(200 * 1024) }), { 'content-type': 'application/json' })); expect(ok.status).toBe(422);   // parsed, then rejected by validation
+      const r = await fetch(`${BASE_URL}/api/v1/jobs`, { method: 'POST', headers: { authorization: `Bearer ${emp2.tok}`, 'content-type': 'application/json', 'content-length': String(300 * 1024) }, body: JSON.stringify({ title: 'x'.repeat(300 * 1024) }) }).catch(() => null);
+      if (r) { expect(r.status).toBe(413); expect((await r.json()).error.code).toBe('payload_too_large'); }
+    });
+    it('normal-sized requests still work', async () => {
+      // the server closes a connection after refusing an oversized upload without reading it; clients reconnect, so retry once
+      const patch = () => api(free.tok, 'PATCH', '/users/profile', { title: 'WordPress developer', bio: 'b'.repeat(1800) });
+      const r = await retry(patch);
+      expect(r.status).toBe(200);
     });
   });
 

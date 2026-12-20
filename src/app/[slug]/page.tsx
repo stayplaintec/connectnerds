@@ -26,7 +26,7 @@ export default async function StaticPage({ params }: { params: { slug: string } 
         <p className="mt-2 text-muted-foreground">All prices are in US dollars. Local-currency amounts are shown at checkout.</p>
         <dl className="mt-8 divide-y rounded-lg border">
           {rows.map(([k, v, d]) => (
-            <div key={k} className="grid gap-1 p-5 sm:grid-cols-[1fr_auto]"><dt className="font-display text-lg font-semibold">{k}</dt><dd className="font-display text-lg font-bold">{v}</dd><p className="text-sm text-muted-foreground sm:col-span-2">{d}</p></div>
+            <div key={k} className="grid gap-1 p-5 sm:grid-cols-[1fr_auto]"><dt className="font-display text-lg font-semibold">{k}</dt><dd className="font-display text-lg font-bold sm:row-span-2 sm:text-right">{v}</dd><dd className="text-sm text-muted-foreground">{d}</dd></div>
           ))}
         </dl>
       </Shell>

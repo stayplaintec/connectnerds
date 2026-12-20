@@ -26,3 +26,10 @@ Run the manual checklist in `README.md` against your Supabase project to cover t
 - `tests/video-duration.test.ts` runs the duration parser on real encoder output in `tests/fixtures/video` (generated with ffmpeg: a MediaRecorder-style WebM with no duration header, normal and fragmented MP4, and over-length files).
 - The local stack adds stand-ins for Paystack (`/paystack/*`), the exchange-rate provider (`/fx/latest`) and Storage (signed upload/download on disk). The real Paystack client code runs against the stand-in. The stand-ins prove OUR logic, not Paystack's or Supabase's behaviour: use `docs/STAGING_CHECKLIST.md` for that.
 - The integration suites share one database and reset it at start; they run one file at a time (`fileParallelism: false`).
+
+## Real-browser suite (Phase 3 QA)
+`npm run test:browser` (needs the local stack and `next start`; set `IT_BROWSER=1`). Runs real Chromium with a fake camera via `playwright-core`:
+- responsive matrix (phone 360, tablet 768, desktop 1280) with overflow and script-error checks, screenshots to `/tmp/screens`;
+- axe-core WCAG 2.0/2.1 A and AA checks on key pages;
+- registration and job forms, checkout double-click, payment-return polling, real camera recording (manual stop and 20 s auto-stop), upload fallback, reviewer approval flow, wallet and directory.
+It uses `@sparticuz/chromium` by default (works in restricted environments). On a normal machine you can set `PW_CHROMIUM_PATH` to a local Chrome. The suite takes about 5 minutes. Sign-up emails, password login and two-factor enrolment need real Supabase Auth and are covered by `docs/STAGING_CHECKLIST.md`.

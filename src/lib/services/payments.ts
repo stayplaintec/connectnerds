@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { ApiError } from '@/lib/api/errors';
 import { rateLimit } from '@/lib/api/rate-limit';
 import type { Principal } from '@/lib/api/permissions';
@@ -55,7 +55,8 @@ export async function createCheckout(p: Principal, purpose: Purpose, expectedRat
   if (!p.email) throw new ApiError('validation_error', 'Your account has no email address.');
   const q = await quote(p, purpose);
   // The customer must pay the amount they were shown. If the rate moved since the quote, show the new amount first.
-  if (expectedRateCachedAt && new Date(expectedRateCachedAt).getTime() !== new Date(q.fx_rate_cached_at).getTime()) {
+  // USD has no exchange rate to go stale (its timestamp is simply 'now'), so only foreign currencies are compared.
+  if (q.currency !== 'USD' && expectedRateCachedAt && new Date(expectedRateCachedAt).getTime() !== new Date(q.fx_rate_cached_at).getTime()) {
     throw new ApiError('conflict', 'The exchange rate was updated. Please review the new amount.', q);
   }
   const db = adminClient();
@@ -133,4 +134,35 @@ export async function handleWebhook(rawBody: string, signature: string | null, p
   const result = await reconcilePayment(ev.reference, provider);   // throws on provider/API errors: event stays unprocessed, so Paystack retries
   await setOutcome(result.outcome);
   return { status: 200, body: { received: true, outcome: result.outcome } };
+}
+
+export const IDEMPOTENCY_KEY = /^[A-Za-z0-9_-]{8,64}$/;
+
+/**
+ * Safe retries for checkout (C18: idempotency keys on financial endpoints). Same key + same request returns the SAME
+ * checkout instead of creating a second payment; same key + different request is refused; two simultaneous requests
+ * with one key cannot both proceed (the second gets a retry-later conflict).
+ */
+export async function createCheckoutIdempotent(p: Principal, purpose: Purpose, expectedRateCachedAt: string | undefined, key: string | null) {
+  if (!key) return { replayed: false, data: await createCheckout(p, purpose, expectedRateCachedAt) };
+  if (!IDEMPOTENCY_KEY.test(key)) throw new ApiError('validation_error', 'Idempotency-Key must be 8-64 letters, digits, dashes or underscores.');
+  const db = adminClient();
+  const scope = `checkout:${p.id}`;
+  const hash = createHash('sha256').update(`${purpose}|${expectedRateCachedAt ?? ''}`).digest('hex');
+  const { error } = await db.from('idempotency_keys').insert({ scope, key, request_hash: hash });
+  if (error) {
+    if (error.code !== '23505') throw new ApiError('internal_error', 'Could not start the payment.');
+    const { data: prior } = await db.from('idempotency_keys').select('request_hash,response').eq('scope', scope).eq('key', key).maybeSingle();
+    if (!prior || prior.request_hash !== hash) throw new ApiError('conflict', 'This Idempotency-Key was already used for a different request.');
+    if (!prior.response) throw new ApiError('conflict', 'This request is still being processed. Retry in a few seconds.');
+    return { replayed: true, data: prior.response as Awaited<ReturnType<typeof createCheckout>> };
+  }
+  try {
+    const data = await createCheckout(p, purpose, expectedRateCachedAt);
+    await db.from('idempotency_keys').update({ response: data }).eq('scope', scope).eq('key', key);
+    return { replayed: false, data };
+  } catch (e) {
+    await db.from('idempotency_keys').delete().eq('scope', scope).eq('key', key);   // a failed attempt must not block a retry
+    throw e;
+  }
 }

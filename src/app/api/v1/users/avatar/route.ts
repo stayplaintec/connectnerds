@@ -6,6 +6,9 @@ import { setAvatar } from '@/lib/services/profiles';
 export const dynamic = 'force-dynamic';
 
 export const POST = route('authenticated', async ({ req, principal }) => {
+  // Refuse before buffering: the body (image plus form overhead) can never legitimately exceed 6 MB.
+  const declared = Number(req.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > 6 * 1024 * 1024) throw new ApiError('payload_too_large', 'The image must be 5 MB or smaller.');
   let form: FormData;
   try { form = await req.formData(); } catch { throw new ApiError('validation_error', 'Send the image as multipart form data.'); }
   const file = form.get('file');

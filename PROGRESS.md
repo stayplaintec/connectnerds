@@ -77,3 +77,32 @@ Known limits
 - No Content-Security-Policy header yet (Phase 8).
 
 Next: Phase 4 (proposals, invitations, contracts, milestones, messaging, reviews, disputes). Not started.
+
+
+### Phase 3 quality-assurance pass
+Method: review against the master spec, then testing with a real Chromium browser (fake camera), real Postgres/PostgREST, the production build and an accessibility checker.
+
+Found and fixed
+1. **USD payments could not start from the web page** (rate-changed check fired for every USD quote). Fixed with a regression test.
+2. **Dashboard header overflowed on phones** (all dashboard pages at 360 px). Header now has a scrolling second row.
+3. **Pricing page used invalid list markup** (WCAG failure). Fixed.
+4. **Idempotency keys** were missing on checkout endpoints (spec C18). Added.
+5. **`app-config` reported a hard-coded currency list.** It now reports the currencies actually enabled.
+6. **Request bodies had no size cap.** Added limits (see P3-15).
+7. Test-stack gaps (not app bugs): the storage stand-in now understands multipart uploads and CORS.
+
+Verified in a real browser
+- Real Chrome MediaRecorder output (a WebM with no duration header) is accepted by the server's duration check; recording auto-stops at 20 s and is accepted (19.0-20.5 s).
+- Camera permission, consent gate, upload fallback with a 30 s file (clear server message), reviewer playing the video and approving, user then verified with 10 Bytes and listed in the directory.
+- Checkout double-click creates one payment; "confirming" page updates when the webhook arrives; local redirect proves nothing.
+- 17 pages at phone (360), tablet (768) and desktop (1280): no horizontal scrolling, no script errors.
+- Automated WCAG 2.0/2.1 A and AA checks on 9 key pages at phone and desktop: no violations. (Automated checks find about a third of accessibility problems; a manual screen-reader pass is still recommended.)
+
+Security checks
+- No server secrets in the shipped browser bundles (only the public anon key, by design). Security headers present, no `x-powered-by`, no stack traces in errors, no CORS on the API, staff routes protected, webhook rejects GET (405).
+- `npm audit`: see P3-17 (framework upgrade recommended).
+
+Test totals: unit and ledger/RLS tests (default `npm test`), 17 full-stack, 20 HTTP, 42 Phase 3 HTTP, 12 real-browser tests. See `docs/TESTING.md`.
+
+Still incomplete or needing your accounts (unchanged): live Paystack test payment and webhook delivery, real Supabase two-factor enrolment and Storage, Paystack currency/channel answers, retention sign-off, and the framework upgrade decision (P3-17).
+Known limits to plan for: on Vercel, request bodies are capped at 4.5 MB by the platform, so the avatar API cannot accept a full 5 MB file (the web app resizes photos to about 50 KB first; mobile apps should resize too or use signed uploads). Resumable video upload (spec C15b) is not implemented; it arrives with the Phase 4 media pipeline.
