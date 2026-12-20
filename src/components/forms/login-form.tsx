@@ -11,7 +11,7 @@ import { loginForm } from '@/lib/validators/forms';
 
 type V = z.infer<typeof loginForm>;
 
-export function LoginForm({ next, notice }: { next?: string; notice?: string }) {
+export function LoginForm({ next, notice, home = '/dashboard', allowedPrefix = '/dashboard' }: { next?: string; notice?: string; home?: string; allowedPrefix?: string }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<V>({ resolver: zodResolver(loginForm) });
@@ -23,7 +23,7 @@ export function LoginForm({ next, notice }: { next?: string; notice?: string }) 
       setError(/not confirmed/i.test(error.message) ? 'Confirm your email first. Check your inbox for the link.' : 'Email or password is incorrect.');
       return;
     }
-    router.replace(next && next.startsWith('/dashboard') ? next : '/dashboard');
+    router.replace(next && next.startsWith(allowedPrefix) ? next : home);
     router.refresh();
   });
 

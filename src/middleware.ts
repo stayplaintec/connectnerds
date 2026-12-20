@@ -15,13 +15,15 @@ export async function middleware(req: NextRequest) {
     }
   });
   const { data } = await supabase.auth.getUser();
-  if (!data.user && req.nextUrl.pathname.startsWith('/dashboard')) {
+  const path = req.nextUrl.pathname;
+  const staffArea = path.startsWith('/staff') && !path.startsWith('/staff/login');
+  if (!data.user && (path.startsWith('/dashboard') || staffArea)) {
     const url = req.nextUrl.clone();
-    url.pathname = '/login';
+    url.pathname = staffArea ? '/staff/login' : '/login';
     url.searchParams.set('next', req.nextUrl.pathname);
     return NextResponse.redirect(url);
   }
   return res;
 }
 
-export const config = { matcher: ['/dashboard/:path*', '/login', '/register'] };
+export const config = { matcher: ['/dashboard/:path*', '/staff/:path*', '/login', '/register'] };

@@ -10,6 +10,7 @@ const ON = process.env.IT_PGREST === '1';
 const SECRET = process.env.IT_JWT_SECRET ?? 'super-secret-jwt-token-with-at-least-32-characters-long';
 const REST = process.env.IT_REST_URL ?? 'http://localhost:3333';
 const PSQL = process.env.IT_PSQL ?? 'psql';
+const resetSeed = () => execFileSync(process.env.IT_PSQL ?? 'psql', ['-X', '-q', '-d', 'cn', '-f', new URL('../../supabase/seed.sql', import.meta.url).pathname], { env: { ...process.env, PGHOST: '/tmp/pgrest/data', PGUSER: 'postgres' } });
 const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const jwt = (claims: object) => { const h = b64({ alg: 'HS256', typ: 'JWT' }), p = b64({ ...claims, exp: Math.floor(Date.now() / 1000) + 3600 }); return `${h}.${p}.${createHmac('sha256', SECRET).update(`${h}.${p}`).digest('base64url')}`; };
 const sql = (q: string) => execFileSync(PSQL, ['-X', '-q', '-t', '-A', '-d', 'cn', '-c', q], { env: { ...process.env, PGHOST: '/tmp/pgrest/data', PGUSER: 'postgres' } }).toString().trim();
@@ -34,7 +35,7 @@ describe.skipIf(!ON)('full stack: services + RLS over PostgREST', () => {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = jwt({ role: 'anon' });
     process.env.SUPABASE_SERVICE_ROLE_KEY = jwt({ role: 'service_role' });
     svc = await import('@/lib/services/jobs'); fr = await import('@/lib/services/freelancers'); pr = await import('@/lib/services/profiles');
-    sql(`truncate auth.users cascade; delete from public.jobs;`);
+    sql(`truncate auth.users cascade`); resetSeed();
     const mk = (email: string, meta: object) => sql(`insert into auth.users (email, raw_user_meta_data) values ('${email}', '${JSON.stringify(meta)}'::jsonb) returning id`).split('\n')[0]!;
     ids = {
       emp: mk('e1@x.com', { account_type: 'employer', full_name: 'Employer One', country_code: 'US' }),

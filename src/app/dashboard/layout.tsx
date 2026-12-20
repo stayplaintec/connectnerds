@@ -10,9 +10,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const p = await requirePrincipal();
   const me = await getOwnProfile(p).catch(() => null);
   const employer = p.roles.includes('employer');
-  const nav: [string, string][] = employer
-    ? [['Overview', '/dashboard/employer'], ['Post a job', '/dashboard/jobs/new'], ['Profile', '/dashboard/profile']]
-    : [['Overview', '/dashboard/freelancer'], ['Profile', '/dashboard/profile']];
+  const verified = me?.verification_status === 'approved';
+  const nav: [string, string][] = [
+    ['Overview', employer ? '/dashboard/employer' : '/dashboard/freelancer'],
+    ...(employer ? [['Post a job', '/dashboard/jobs/new'] as [string, string]] : []),
+    ...(verified ? [] : [['Verification', '/dashboard/verification'] as [string, string]]),
+    ['Bytes', '/dashboard/bytes'], ['Profile', '/dashboard/profile']
+  ];
   return (
     <div className="min-h-screen bg-muted/40">
       <header className="border-b bg-background">

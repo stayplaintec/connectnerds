@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { JobActions } from '@/components/forms/job-actions';
+import { RecentUpdates } from '@/components/site/recent-updates';
 import { VerificationBanner } from '@/components/site/verification-banner';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
@@ -22,6 +23,7 @@ export default async function EmployerDashboard() {
         <Link href="/dashboard/jobs/new" className={buttonVariants({ variant: 'secondary' })}>Post a job</Link>
       </div>
       <VerificationBanner status={me.verification_status} />
+      <RecentUpdates userId={p.id} />
       <dl className="grid gap-4 sm:grid-cols-3">
         {[['Published', count('published')], ['Drafts', count('draft')], ['Paused or closed', count('paused') + count('closed')]].map(([k, v]) => (
           <div key={k} className="rounded-lg border bg-card p-5"><dt className="text-sm text-muted-foreground">{k}</dt><dd className="font-display text-3xl font-bold">{v}</dd></div>

@@ -12,6 +12,9 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
 create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
 grant usage on schema public, auth to anon, authenticated, service_role;
+-- Supabase default privileges: new tables/sequences are open to the API roles (RLS then decides). Functions stay PUBLIC-executable unless revoked.
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
 `;
 
 export async function freshDb() {
@@ -23,9 +26,6 @@ export async function freshDb() {
     await db.exec(sql);
   }
   await db.exec(readFileSync(path.join(root, 'seed.sql'), 'utf8'));
-  await db.exec(`grant all on all tables in schema public to anon, authenticated, service_role;
-                 grant all on all sequences in schema public to anon, authenticated, service_role;
-                 grant execute on all functions in schema public to anon, authenticated, service_role;`);
   return db;
 }
 

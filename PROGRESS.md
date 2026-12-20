@@ -44,3 +44,36 @@ Needs from you
 - Still not covered: real Supabase Auth (emails, confirmation, cookie refresh) and real Storage; browser-only behaviour (avatar canvas crop).
 
 Next: Phase 3 (activation payment, verification video, Bytes ledger). Not started.
+
+
+## Phase 3: Activation, verification, Bytes (complete, pending your review)
+
+Done
+- Migration `0005`: `payments`, `payment_events`, `financial_accounts`/`financial_transactions` (double-entry, append-only), `bytes_wallets`/`bytes_transactions` (append-only, no negatives, one free grant per user), `bytes_wallet_summary`, `exchange_rates`, `notifications`, private `verification-videos` bucket, atomic functions (service role only).
+- Payments: provider interface + Paystack client, signed-webhook handling with API re-confirmation, idempotency and replay protection, mismatch/duplicate flagging, rate-limited checkout, local-currency quotes with cached rates, 24 h cache, 72 h fallback, sanity bounds.
+- Verification: signed direct-to-storage upload, server-side duration/size/type inspection (WebM and MP4/MOV), consent, resubmission, 60-second audited video links.
+- Review: staff queue and review screen, approve/reject/re-record/suspend/reinstate with notes, two-factor required, free Bytes on approval (employers and freelancers), audit trail.
+- Pages: activation checkout, payment return (polls our database), Bytes wallet with history and purchase, verification recorder with upload fallback, `/staff/login`, `/staff/verifications`, `/staff/security` (2FA setup). Dashboard banners and nav updated.
+- API (31 documented paths): rates, payments/quote, paystack/initialize|verify|webhook, bytes/wallet|transactions|purchase, verification/status|upload-url|submit, notifications, staff/verifications (list, detail, video-url, decision).
+- Tools: `npm run staff:create`, `npm run payments:reconcile`.
+- Tests: 172+ passing (unit, ledger and RLS on a database engine, full-stack on real Postgres/PostgREST, HTTP tests on the production build including 37 Phase 3 scenarios and real-database concurrency). `tsc`, lint and production build clean.
+
+Bugs found and fixed during Phase 3 testing
+- Checkout rejected the timestamp format the database returns (`+00:00`), which would have blocked local-currency payments.
+- A Phase 1 policy let users insert verification rows themselves, bypassing the server's video checks (dropped).
+- Duplicate activation payments could have broken the webhook; they are now flagged for refund without booking revenue.
+- Checkout redirect URL is now validated.
+
+Not verified here (needs your accounts, see `docs/STAGING_CHECKLIST.md`)
+- A real Paystack test-mode payment and real webhook delivery (needs a public staging URL).
+- Real Supabase Auth two-factor enrolment, real Storage, signed-URL expiry timing.
+- Recording with a real camera on Chrome, Firefox, Safari, Android and iOS (the recorder code is type-checked and server-rendered, but not run in a browser here).
+- Which currencies and channels your Paystack account supports (Decision D3).
+
+Known limits
+- Video and orphaned upload cleanup is Phase 8. Reconciliation is a manual command until Phase 8.
+- Bell, live updates and email: Phase 6. Full admin/staff portals: Phase 7.
+- Helper functions `has_role`/`is_admin` remain callable through the database API and reveal whether a known user ID holds a role. Low risk; to be moved to a private schema in the Phase 8 security audit.
+- No Content-Security-Policy header yet (Phase 8).
+
+Next: Phase 4 (proposals, invitations, contracts, milestones, messaging, reviews, disputes). Not started.

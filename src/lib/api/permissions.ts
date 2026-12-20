@@ -12,6 +12,8 @@ export interface Principal {
   email: string | null;
   roles: Role[];
   staffPermissions: StaffPermission[];
+  /** Supabase authenticator assurance level from the validated token: 'aal2' means a second factor was used. */
+  aal?: 'aal1' | 'aal2';
 }
 
 export const hasRole = (p: Principal, ...roles: Role[]) => roles.some((r) => p.roles.includes(r));

@@ -30,3 +30,8 @@ insert into public.cms_settings (key, value) values
   ('limits', '{"verification_video_seconds": 20, "voice_pitch_seconds": 15, "chat_file_mb": 10, "avatar_mb": 5, "media_retention_days": 90, "min_withdrawal_usd_cents": 1000}'),
   ('activation_fee', '{"usd_cents": 1000}')
 on conflict (key) do nothing;
+
+insert into public.cms_settings (key, value) values
+  ('retention', '{"approved_days": 90, "rejected_days": 30}'),
+  ('payment_currencies', '{"charge_currencies": ["USD"], "channels": {}, "note": "Enable a local currency only after Paystack confirms collection support for it (Decision D3)."}')
+on conflict (key) do nothing;

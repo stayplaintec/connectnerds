@@ -19,3 +19,10 @@
 - Real Supabase Storage: the avatar upload path is validated, but the object store is a stand-in.
 - Browser behaviour (forms, avatar cropping in canvas). Covered only by type checks and by rendering the pages on the server.
 Run the manual checklist in `README.md` against your Supabase project to cover these.
+
+## Phase 3 additions
+- `IT_HTTP=1 npm test` also runs `tests/integration/phase3.test.ts` (37 scenarios: payments, webhooks, currency, video, review, Bytes, concurrency, database-API abuse, pages).
+- `tests/db/payments.test.ts` covers the ledger, payment and review functions on the in-process database.
+- `tests/video-duration.test.ts` runs the duration parser on real encoder output in `tests/fixtures/video` (generated with ffmpeg: a MediaRecorder-style WebM with no duration header, normal and fragmented MP4, and over-length files).
+- The local stack adds stand-ins for Paystack (`/paystack/*`), the exchange-rate provider (`/fx/latest`) and Storage (signed upload/download on disk). The real Paystack client code runs against the stand-in. The stand-ins prove OUR logic, not Paystack's or Supabase's behaviour: use `docs/STAGING_CHECKLIST.md` for that.
+- The integration suites share one database and reset it at start; they run one file at a time (`fileParallelism: false`).

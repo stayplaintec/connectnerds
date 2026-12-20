@@ -9,6 +9,14 @@ export function bearerToken(req: Request): string | null {
   return m?.[1] ?? null;
 }
 
+/** Reads the `aal` claim from a token that Supabase Auth has ALREADY validated. Never call this on an unvalidated token. */
+export function aalFromToken(token: string): 'aal1' | 'aal2' {
+  try {
+    const payload = JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8'));
+    return payload.aal === 'aal2' ? 'aal2' : 'aal1';
+  } catch { return 'aal1'; }
+}
+
 /** Loads roles and staff permissions from the DB for an already-validated Supabase user. Never trusts the client. */
 export async function loadPrincipal(user: { id: string; email?: string | null }): Promise<Principal> {
   const db = adminClient();
@@ -35,5 +43,7 @@ export async function authenticate(req: Request): Promise<{ principal: Principal
   if (!token) throw new ApiError('unauthenticated', 'Sign in to continue.');
   const { data, error } = await anonClient().auth.getUser(token);
   if (error || !data.user) throw new ApiError('unauthenticated', 'Your session has expired. Sign in again.');
-  return { principal: await loadPrincipal(data.user), token };
+  const principal = await loadPrincipal(data.user);
+  principal.aal = aalFromToken(token);
+  return { principal, token };
 }

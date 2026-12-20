@@ -6,6 +6,7 @@
 import { createClient } from '@supabase/supabase-js';
 
 async function main() {
+  if (process.env.NODE_ENV === 'production' || process.env.ALLOW_MANUAL_APPROVE !== 'yes') throw new Error('Dev-only tool. Set ALLOW_MANUAL_APPROVE=yes on a NON-production project. Real approvals go through the staff queue after paid activation.');
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY, email = process.env.TARGET_EMAIL;
   if (!url || !key || !email) throw new Error('Set NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and TARGET_EMAIL.');
   const db = createClient(url, key, { auth: { persistSession: false } });

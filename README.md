@@ -23,3 +23,10 @@ See `DECISIONS.md` and `PROGRESS.md`.
 3. Employer: save a job as a draft, then try Publish. Expect a "must be verified" message.
 4. `TARGET_EMAIL=employer@example.com npm run admin:approve`, then publish. The job appears on `/jobs` and the homepage.
 5. Approve the freelancer the same way. They appear on `/freelancers`; their Matched feed shows jobs sharing a skill.
+
+## Phase 3 setup (payments, verification, Bytes)
+1. Supabase Auth: enable Multi-factor (TOTP). Staff must enrol an authenticator app at `/staff/security`.
+2. Set `PAYSTACK_SECRET_KEY` (test key first). In the Paystack dashboard set the webhook URL to `https://<your-domain>/api/v1/paystack/webhook`.
+3. Create reviewers: `STAFF_EMAIL=... STAFF_PASSWORD=... STAFF_PERMISSIONS=review_verification npm run staff:create`.
+4. Only USD is enabled for payment until Paystack confirms local currencies (see `docs/STAGING_CHECKLIST.md`).
+5. Recover a missed webhook: `PAYMENT_REFERENCE=cn_act_... npm run payments:reconcile`.

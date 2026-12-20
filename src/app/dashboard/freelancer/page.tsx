@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { JobCard } from '@/components/site/job-card';
+import { RecentUpdates } from '@/components/site/recent-updates';
 import { VerificationBanner } from '@/components/site/verification-banner';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/form';
@@ -29,6 +30,7 @@ export default async function FreelancerDashboard({ searchParams }: { searchPara
     <div className="space-y-6">
       <h1 className="font-display text-3xl font-bold text-primary">Hello, {me.full_name?.split(' ')[0] ?? 'there'}</h1>
       <VerificationBanner status={me.verification_status} />
+      <RecentUpdates userId={p.id} />
       {done < checks.length && (
         <div className="rounded-lg border bg-card p-5">
           <p className="font-medium">Profile {done} of {checks.length} complete</p>

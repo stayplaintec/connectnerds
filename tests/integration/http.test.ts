@@ -9,6 +9,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 const ON = process.env.IT_HTTP === '1';
 const BASE = process.env.IT_BASE ?? 'http://localhost:3111';
 const SECRET = process.env.IT_JWT_SECRET ?? 'super-secret-jwt-token-with-at-least-32-characters-long';
+const resetSeed = () => execFileSync(process.env.IT_PSQL ?? 'psql', ['-X', '-q', '-d', 'cn', '-f', new URL('../../supabase/seed.sql', import.meta.url).pathname], { env: { ...process.env, PGHOST: '/tmp/pgrest/data', PGUSER: 'postgres' } });
 const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const jwt = (claims: object) => { const h = b64({ alg: 'HS256', typ: 'JWT' }), p = b64({ ...claims, exp: Math.floor(Date.now() / 1000) + 3600 }); return `${h}.${p}.${createHmac('sha256', SECRET).update(`${h}.${p}`).digest('base64url')}`; };
 const sql = (q: string) => execFileSync(process.env.IT_PSQL ?? 'psql', ['-X', '-q', '-t', '-A', '-d', 'cn', '-c', q], { env: { ...process.env, PGHOST: '/tmp/pgrest/data', PGUSER: 'postgres' } }).toString().trim().split('\n')[0]!;
@@ -29,7 +30,7 @@ describe.skipIf(!ON)('HTTP API and pages on the production build', () => {
   const job = (o: object = {}) => ({ title: 'Build a company website', description: 'We need a clean five page website with a contact form. '.repeat(2), category_id: cat, skills: ['WordPress', 'SEO'], budget_usd_cents: 25000, experience_level: 'intermediate', ...o });
 
   beforeAll(() => {
-    sql(`truncate auth.users cascade`);
+    sql(`truncate auth.users cascade`); resetSeed();
     const mk = (email: string, meta: object) => sql(`insert into auth.users (email, raw_user_meta_data) values ('${email}', '${JSON.stringify(meta)}'::jsonb) returning id`);
     emp = mk('e1@x.com', { account_type: 'employer', full_name: 'Employer One', country_code: 'US' });
     emp2 = mk('e2@x.com', { account_type: 'employer', full_name: 'Employer Two', country_code: 'GB' });

@@ -2,6 +2,7 @@ import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-ope
 import { z } from './zod';
 import { envelope, errorResponse } from '@/lib/validators/common';
 import { appConfig, categoryItem, loginInput, meResponse, profileUpdateInput, refreshInput, registerInput } from '@/lib/validators/user';
+import { decisionInput, initializeInput, quoteQuery, submitInput, uploadUrlInput } from '@/lib/validators/payments';
 import { jobDetail, jobInput, jobItem, jobListQuery, jobUpdateInput } from '@/lib/validators/job';
 
 export const registry = new OpenAPIRegistry();
@@ -73,6 +74,36 @@ registry.registerPath({ method: 'patch', path: '/api/v1/jobs/{id}', tags: ['Jobs
   request: { params: idParam, ...body(jobUpdateInput) }, responses: { 200: { description: 'Updated', content: json(envelope(jobDetail, 'JobUpdated')) }, 403: errors[403], 404: { description: 'Not found', content: json(errorResponse) }, 409: { description: 'Invalid transition', content: json(errorResponse) } } });
 registry.registerPath({ method: 'get', path: '/api/v1/employers/jobs', tags: ['Jobs'], summary: 'Employer\'s own jobs', security: bearer,
   responses: { 200: { description: 'Jobs', content: json(envelope(z.array(jobItem), 'EmployerJobList')) }, 403: errors[403] } });
+
+
+const anyData = (name: string) => json(envelope(z.record(z.unknown()), name));
+const arrData = (name: string) => json(envelope(z.array(z.record(z.unknown())), name));
+const ref = z.object({ reference: z.string().regex(/^cn_(act|byt)_[0-9a-f]{32}$/) });
+const sid = z.object({ id: z.string().uuid() });
+const E = { 401: errors[401], 403: errors[403], 409: { description: 'Conflict', content: json(errorResponse) }, 422: { description: 'Invalid', content: json(errorResponse) }, 503: { description: 'Service unavailable', content: json(errorResponse) } };
+
+registry.registerPath({ method: 'get', path: '/api/v1/rates', tags: ['Payments'], summary: 'Exchange rates for enabled payment currencies (cached 24h, never invented)', responses: { 200: { description: 'Rates', content: anyData('RatesResponse') } } });
+registry.registerPath({ method: 'get', path: '/api/v1/payments/quote', tags: ['Payments'], summary: 'Amount to pay: USD, local currency, rate and its timestamp', security: bearer, request: { query: quoteQuery },
+  responses: { 200: { description: 'Quote', content: anyData('QuoteResponse') }, 401: E[401], 403: E[403], 409: E[409], 503: E[503] } });
+registry.registerPath({ method: 'post', path: '/api/v1/paystack/initialize', tags: ['Payments'], summary: 'Start an activation or Bytes checkout. Returns authorization_url and access_code for a WebView or SDK.', security: bearer, request: body(initializeInput),
+  responses: { 201: { description: 'Checkout', content: anyData('CheckoutResponse') }, 401: E[401], 403: E[403], 409: E[409], 503: E[503] } });
+registry.registerPath({ method: 'get', path: '/api/v1/paystack/verify/{reference}', tags: ['Payments'], summary: 'Payment status as recorded by the verified webhook (does not activate anything itself)', security: bearer, request: { params: ref },
+  responses: { 200: { description: 'Status', content: anyData('PaymentStatusResponse') }, 404: { description: 'Not found', content: json(errorResponse) } } });
+registry.registerPath({ method: 'post', path: '/api/v1/paystack/webhook', tags: ['Payments'], summary: 'Paystack webhook (HMAC SHA-512 over the raw body in x-paystack-signature)', responses: { 200: { description: 'Accepted', content: anyData('WebhookAck') }, 401: E[401] } });
+registry.registerPath({ method: 'get', path: '/api/v1/bytes/wallet', tags: ['Bytes'], summary: 'Bytes balance and totals', security: bearer, responses: { 200: { description: 'Wallet', content: anyData('WalletResponse') }, 401: E[401] } });
+registry.registerPath({ method: 'get', path: '/api/v1/bytes/transactions', tags: ['Bytes'], summary: 'Bytes history (append-only ledger), newest first', security: bearer, responses: { 200: { description: 'History', content: arrData('BytesHistory') }, 401: E[401] } });
+registry.registerPath({ method: 'post', path: '/api/v1/bytes/purchase', tags: ['Bytes'], summary: 'Buy a Bytes pack (verified users only)', security: bearer, responses: { 201: { description: 'Checkout', content: anyData('BytesCheckout') }, 401: E[401], 403: E[403], 409: E[409] } });
+registry.registerPath({ method: 'get', path: '/api/v1/verification/status', tags: ['Verification'], summary: 'Own verification status', security: bearer, responses: { 200: { description: 'Status', content: anyData('VerificationStatus') }, 401: E[401] } });
+registry.registerPath({ method: 'post', path: '/api/v1/verification/upload-url', tags: ['Verification'], summary: 'One-time signed URL token to upload the video straight to private storage', security: bearer, request: body(uploadUrlInput),
+  responses: { 201: { description: 'Upload target', content: anyData('UploadTarget') }, 401: E[401], 403: E[403], 409: E[409], 422: E[422] } });
+registry.registerPath({ method: 'post', path: '/api/v1/verification/submit', tags: ['Verification'], summary: 'Submit the uploaded video. The server checks real duration (max 20s), size (max 25 MB) and file type.', security: bearer, request: body(submitInput),
+  responses: { 201: { description: 'Submitted', content: anyData('VerificationSubmitted') }, 401: E[401], 403: E[403], 409: E[409], 422: E[422] } });
+registry.registerPath({ method: 'get', path: '/api/v1/notifications', tags: ['Notifications'], summary: 'Own notifications (newest first)', security: bearer, responses: { 200: { description: 'Notifications', content: arrData('NotificationList') }, 401: E[401] } });
+registry.registerPath({ method: 'get', path: '/api/v1/staff/verifications', tags: ['Staff'], summary: 'Verification queue (staff with review permission, two-factor required)', security: bearer, responses: { 200: { description: 'Queue', content: arrData('VerificationQueue') }, 401: E[401], 403: E[403] } });
+registry.registerPath({ method: 'get', path: '/api/v1/staff/verifications/{id}', tags: ['Staff'], summary: 'One submission (no video link)', security: bearer, request: { params: sid }, responses: { 200: { description: 'Submission', content: anyData('VerificationReview') }, 403: E[403], 404: { description: 'Not found', content: json(errorResponse) } } });
+registry.registerPath({ method: 'post', path: '/api/v1/staff/verifications/{id}/video-url', tags: ['Staff'], summary: 'Short-lived (60s) signed link to the video. Every call is audited.', security: bearer, request: { params: sid }, responses: { 200: { description: 'Link', content: anyData('VideoUrl') }, 403: E[403], 404: { description: 'Not found', content: json(errorResponse) } } });
+registry.registerPath({ method: 'post', path: '/api/v1/staff/verifications/{id}/decision', tags: ['Staff'], summary: 'Approve, reject, request resubmission, suspend or reinstate', security: bearer, request: { params: sid, ...body(decisionInput) },
+  responses: { 200: { description: 'Decided', content: anyData('VerificationDecision') }, 403: E[403], 409: E[409], 422: E[422] } });
 
 export function buildOpenApiDocument() {
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
